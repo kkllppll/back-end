@@ -1,0 +1,31 @@
+
+# python
+__pycache__/
+*.pyc
+
+# virtual environments
+.venv/
+venv/
+
+# environment variables
+.env
+.env.*
+
+# tests
+.pytest_cache/
+.coverage
+tests/
+
+# build artifacts
+build/
+dist/
+*.egg-info/
+
+# git
+.git/
+.gitignore
+
+# ide
+.vscode/
+.idea/
+
