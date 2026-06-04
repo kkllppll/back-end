@@ -1,13 +1,8 @@
 import redis.asyncio as aioredis
-import os
-
-REDIS_URL = os.getenv("REDIS_URL")
+from app.core.config import settings
 
 
-if not REDIS_URL:
-    raise ValueError("REDIS_URL is not set")
-
-redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
+redis_client = aioredis.from_url(settings.REDIS_URL, decode_responses=True)
 
 async def get_redis():
     
