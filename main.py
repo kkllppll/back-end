@@ -1,9 +1,21 @@
 from fastapi import FastAPI
 from app.routers import health
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from app.core.database import engine 
+from app.core.redis import redis_client
 
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await redis_client.ping()
+    yield
+
+  
+    await engine.dispose()  
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
