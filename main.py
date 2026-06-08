@@ -4,15 +4,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.database import engine 
 from app.core.redis import redis_client
+from app.core.logger import setup_logging
+from app.core.config import settings  
+import logging
+
+
+setup_logging(debug=settings.DEBUG)  
+
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    logger.info("Starting application...")
     await redis_client.ping()
+    logger.info("Redis connected successfully")
     yield
-
+    logger.info("Shutting down application...")
+    await engine.dispose()
+    logger.info("Database engine disposed")
   
-    await engine.dispose()  
 
 
 app = FastAPI(lifespan=lifespan)

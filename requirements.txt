@@ -7,3 +7,5 @@ asyncpg==0.31.0
 redis==8.0.0
 python-dotenv==1.2.2
 pydantic-settings==2.14.1
+alembic==1.18.4
+pydantic[email]==2.13.4

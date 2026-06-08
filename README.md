@@ -67,21 +67,51 @@ The app uses **PostgreSQL** and **Redis** managed via Docker Compose.
 ### Run with Docker Compose
 
 1. Start all services (backend + postgres + redis):
-
 ```
 docker compose up --build
 ```
 
 2. Stop all services:
-
 ```
 docker compose down
 ```
 
 3. Stop and remove volumes (clears database data):
-
 ```
 docker compose down -v
 ```
 
 
+## Database Migrations
+
+Project uses Alembic for database migrations.
+
+### Run migrations
+
+Migrations run inside Docker container.
+
+**1. Start containers:**
+```
+docker compose up -d
+```
+
+**2. Enter backend container:**
+```
+docker compose exec backend bash
+```
+
+**3. Create new migration:**
+```
+alembic revision --autogenerate -m "migration name"
+```
+
+**4. Apply migrations:**
+```
+alembic upgrade head
+```
+
+**5. Check table in DB:**
+```
+docker compose exec postgres psql -U user -d dbname
+\d users
+```
