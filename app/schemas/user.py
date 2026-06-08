@@ -1,6 +1,7 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional
 from datetime import datetime
+from uuid import UUID
 
 
 
@@ -8,7 +9,7 @@ class UserSchema(BaseModel):
    
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
+    id: UUID
     email: EmailStr
     username: str
     is_active: bool
