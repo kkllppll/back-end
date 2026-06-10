@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-from app.routers import health
+from app.routers import health, user
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.database import engine 
@@ -39,7 +39,7 @@ app.add_middleware(
 
 
 app.include_router(health.router)
-
+app.include_router(user.router)
 
 
 

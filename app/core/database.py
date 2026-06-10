@@ -1,6 +1,7 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 from app.core.config import settings
+from fastapi import HTTPException
 import logging
 
 
@@ -17,10 +18,13 @@ AsyncSessionLocal = sessionmaker(
 )
 
 
+
 async def get_db():
     async with AsyncSessionLocal() as session:
         try:
             yield session
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Database session error: {e}", exc_info=True)
             await session.rollback()
