@@ -6,6 +6,7 @@ from app.core.database import engine
 from app.core.redis import redis_client
 from app.core.logger import setup_logging
 from app.core.config import settings  
+from app.routers.auth import router as auth_router
 import logging
 
 
@@ -40,6 +41,5 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(user.router)
-
-
+app.include_router(auth_router)
 

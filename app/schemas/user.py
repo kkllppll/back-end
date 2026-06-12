@@ -2,6 +2,7 @@ from pydantic import BaseModel, EmailStr, ConfigDict
 from typing import Optional
 from datetime import datetime
 from uuid import UUID
+import uuid
 
 
 
@@ -59,3 +60,11 @@ class UserDetailResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     user: UserSchema
+
+
+class UserResponse(BaseModel):
+    id: uuid.UUID
+    email: str
+    username: str
+
+    model_config = ConfigDict(from_attributes=True)
