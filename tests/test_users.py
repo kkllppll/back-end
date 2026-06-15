@@ -1,10 +1,16 @@
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, patch, MagicMock
 from fastapi import HTTPException
 from app.models.user import User
 from datetime import datetime, timezone
+from uuid import uuid4
+import pytest
+
+
+
+
 
 MOCK_USER = User(
-    id=1,
+    id=uuid4(),
     email="test@example.com",
     username="testuser",
     hashed_password="hashed",
@@ -12,6 +18,9 @@ MOCK_USER = User(
     created_at=datetime.now(timezone.utc),
     updated_at=datetime.now(timezone.utc),
 )
+
+user_id = str(uuid4())
+
 
 ##tests to ensure CRUD
 
@@ -24,15 +33,14 @@ def test_get_users(client):
 
 def test_get_user_by_id(client):
     with patch("app.services.user.get_user_by_id", new=AsyncMock(return_value=MOCK_USER)):
-        response = client.get("/users/1")
+        response = client.get(f"/users/{MOCK_USER.id}")
     assert response.status_code == 200
 
 
 def test_get_user_not_found(client):
     with patch("app.services.user.get_user_by_id", new=AsyncMock(return_value=None)):
-        response = client.get("/users/999")
+        response = client.get(f"/users/{uuid4()}")
     assert response.status_code == 404
-
 
 
 
@@ -47,37 +55,65 @@ def test_create_user_endpoint(client):
     assert response.json()["user"]["email"] == "test@example.com"
 
 
+
 def test_update_user_endpoint(client):
     with patch("app.services.user.update_user", new=AsyncMock(return_value=MOCK_USER)):
-        response = client.patch("/users/1", json={"username": "updated"})
+        response = client.patch(
+            f"/users/{MOCK_USER.id}",
+            json={"username": "updated"},
+        )
     assert response.status_code == 200
-
 
 
 
 def test_update_user_not_found(client):
     with patch("app.services.user.update_user", new=AsyncMock(return_value=None)):
-        response = client.patch("/users/999", json={"username": "x"})
+        response = client.patch(
+            f"/users/{uuid4()}",
+            json={"username": "x"},
+        )
     assert response.status_code == 404
+
 
 
 def test_delete_user_endpoint(client):
-    with patch("app.services.user.delete_user", new=AsyncMock(return_value=True)):
-        response = client.delete("/users/1")
+    from main import app
+    from app.services.auth import get_current_user
+
+    mock_current_user = MagicMock()
+    mock_current_user.id = MOCK_USER.id
+
+    app.dependency_overrides[get_current_user] = lambda: mock_current_user
+
+    with patch(
+        "app.services.user.delete_user",
+        new=AsyncMock(return_value=True)
+    ):
+        response = client.delete(f"/users/{MOCK_USER.id}")
+
+    app.dependency_overrides.clear()
+
     assert response.status_code == 204
 
 
-
 def test_delete_user_not_found(client):
-    with patch("app.services.user.delete_user", new=AsyncMock(return_value=False)):
-        response = client.delete("/users/999")
+    from main import app
+    from app.services.auth import get_current_user
+
+    mock_current_user = MagicMock()
+    mock_current_user.id = uuid4()
+
+    app.dependency_overrides[get_current_user] = lambda: mock_current_user
+
+    with patch(
+        "app.services.user.delete_user",
+        new=AsyncMock(return_value=False),
+    ):
+        response = client.delete(f"/users/{uuid4()}")
+
+    app.dependency_overrides.clear()
+
     assert response.status_code == 404
-
-
-
-
-
-
 
 
 
@@ -123,10 +159,70 @@ async def test_create_user_duplicate_raises_409():
 
 async def test_update_user_empty_body_raises_400():
     from app.services.user import update_user
+
     mock_session = AsyncMock()
+
     try:
-        await update_user(mock_session, 1, {})
+        await update_user(mock_session, uuid4(), {})
         assert False, "Should have raised HTTPException"
     except HTTPException as e:
         assert e.status_code == 400
         assert e.detail == "No fields to update"
+
+
+
+## tests for delete_user permission check
+
+@pytest.mark.asyncio
+async def test_delete_own_account_success():
+    from app.services.user import delete_user
+
+    user_id = uuid4()
+
+    mock_session = AsyncMock()
+    current_user = MagicMock()
+    current_user.id = user_id
+
+    with patch(
+        "app.services.user.user_repo.delete_user",
+        new=AsyncMock(return_value=True),
+    ):
+        result = await delete_user(mock_session, user_id, current_user)
+
+    assert result is True
+
+
+@pytest.mark.asyncio
+async def test_delete_other_account_raises_403():
+    from app.services.user import delete_user
+
+    mock_session = AsyncMock()
+
+    current_user = MagicMock()
+    current_user.id = uuid4()
+
+    with pytest.raises(HTTPException) as exc_info:
+        await delete_user(
+            mock_session,
+            user_id=uuid4(),
+            current_user=current_user,
+        )
+
+    assert exc_info.value.status_code == 403
+
+## schema validation tests
+
+
+def test_user_update_rejects_email():
+    from pydantic import ValidationError
+    from app.schemas.user import UserUpdateRequest
+
+    with pytest.raises(ValidationError):
+        UserUpdateRequest(username="test", email="hack@example.com")
+
+
+def test_user_update_accepts_password():
+    from app.schemas.user import UserUpdateRequest
+
+    data = UserUpdateRequest(password="newpassword123")
+    assert data.password == "newpassword123"

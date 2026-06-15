@@ -38,10 +38,11 @@ class SignUpRequest(BaseModel):
 
 
 class UserUpdateRequest(BaseModel):
+
+    model_config = ConfigDict(extra="forbid")
     
     username: Optional[str] = None
-    email: Optional[EmailStr] = None
-
+    password: Optional[str] = None
 
 
 
