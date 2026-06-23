@@ -1,10 +1,12 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-
 from app.services.auth import AuthService
 from app.schemas.auth import LoginRequest
 
 
+
+
+#fixtures
 @pytest.fixture
 def mock_db():
     return AsyncMock()
@@ -15,6 +17,9 @@ def auth_service(mock_db):
     return AuthService(mock_db)
 
 
+
+
+##login user tests
 @pytest.mark.asyncio
 async def test_login_success(auth_service, mock_db):
     mock_user = MagicMock()
@@ -107,3 +112,9 @@ async def test_get_or_create_user_from_auth0_invalid_token(auth_service):
             await auth_service.get_or_create_user_from_auth0("bad_token")
             
         assert exc.value.status_code == 401
+
+
+
+
+
+
