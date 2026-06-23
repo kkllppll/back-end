@@ -1,8 +1,9 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from fastapi import HTTPException, status
-
+from fastapi import HTTPException, status, Depends
+from app.core.database import get_db
 from app.core.security import create_access_token, verify_password, decode_access_token, verify_auth0_token
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.models.user import User
 from app.schemas.auth import LoginRequest, TokenResponse
 
@@ -80,3 +81,13 @@ class AuthService:
             await self.db.refresh(user)
 
         return user
+
+
+_bearer_scheme = HTTPBearer()
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(_bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    service = AuthService(db)
+    return await service.get_me(credentials.credentials)

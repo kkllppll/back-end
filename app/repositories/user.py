@@ -2,6 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from app.models.user import User
 from sqlalchemy import select, func, update, delete
+from uuid import UUID
 
 
 
@@ -20,7 +21,7 @@ async def get_all_users(session: AsyncSession, skip: int = 0, limit: int = 10):
 
 
 
-async def get_user_by_id(session: AsyncSession, user_id: int):
+async def get_user_by_id(session: AsyncSession, user_id: UUID):
     result = await session.execute(
         select(User).where(User.id == user_id)
     )
@@ -42,7 +43,7 @@ async def create_user(session: AsyncSession, email: str, username: str, hashed_p
 
 
 
-async def update_user(session: AsyncSession, user_id: int, data: dict) -> User | None:
+async def update_user(session: AsyncSession, user_id: UUID, data: dict) -> User | None:
     await session.execute(
         update(User).where(User.id == user_id).values(**data)
     )
@@ -52,7 +53,7 @@ async def update_user(session: AsyncSession, user_id: int, data: dict) -> User |
 
 
 
-async def delete_user(session: AsyncSession, user_id: int):
+async def delete_user(session: AsyncSession, user_id: UUID):
     result = await session.execute(
         delete(User).where(User.id == user_id)
     )

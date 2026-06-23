@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from uuid import UUID
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.services import user as user_service
 from app.schemas.user import UsersListResponse, UserDetailResponse, SignUpRequest, UserUpdateRequest
 from app.schemas.pagination import PaginationParams
 from fastapi import Depends
+from app.services.auth import get_current_user
 
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -23,7 +25,7 @@ async def get_users(
 
 @router.get("/{user_id}", response_model=UserDetailResponse)
 async def get_user(
-    user_id: int,
+    user_id: UUID,
     db: AsyncSession = Depends(get_db),
 ):
     user = await user_service.get_user_by_id(db, user_id)
@@ -56,7 +58,7 @@ async def create_user(
 
 @router.patch("/{user_id}", response_model=UserDetailResponse)
 async def update_user(
-    user_id: int,
+    user_id: UUID,
     data: UserUpdateRequest,
     db: AsyncSession = Depends(get_db),
 ):
@@ -74,10 +76,11 @@ async def update_user(
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_user(
-    user_id: int,
+    user_id: UUID,
     db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
 ):
-    deleted = await user_service.delete_user(db, user_id)
+    deleted = await user_service.delete_user(db, user_id, current_user)
     if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
