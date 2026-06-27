@@ -34,12 +34,20 @@ def make_user():
     return user
 
 
+def make_uow():
+    uow = MagicMock()
+    uow.commit = AsyncMock()
+    uow.rollback = AsyncMock()
+    uow.refresh = AsyncMock()
+    return uow
+
+
 def make_service(repo_overrides: dict = None) -> CompanyService:
     mock_repo = MagicMock()
     if repo_overrides:
         for method, value in repo_overrides.items():
             setattr(mock_repo, method, value)
-    return CompanyService(company_repository=mock_repo)
+    return CompanyService(company_repository=mock_repo, uow=make_uow())
 
 
 
@@ -69,7 +77,6 @@ async def test_get_company_or_404_returns_company():
     assert result.id == company.id
 
 
-
 @pytest.mark.asyncio
 async def test_get_company_or_404_raises_404():
     service = make_service({"get_company_by_id": AsyncMock(return_value=None)})
@@ -96,7 +103,6 @@ async def test_update_company_owner_success():
     assert result.name == "New Name"
 
 
-
 @pytest.mark.asyncio
 async def test_update_company_not_owner_raises_403():
     owner = make_user()
@@ -121,8 +127,6 @@ async def test_delete_company_owner_success():
         "delete_company": AsyncMock(),
     })
     await service.delete_company(company.id, current_user=user)
-
-
 
 
 @pytest.mark.asyncio
@@ -153,7 +157,6 @@ async def test_update_visibility_owner_success():
     result = await service.update_visibility(company.id, is_visible=False, current_user=user)
 
     assert result.is_visible is False
-
 
 
 @pytest.mark.asyncio
