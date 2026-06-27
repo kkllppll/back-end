@@ -29,3 +29,15 @@ class Company(Base):
         onupdate=lambda: datetime.now(timezone.utc),)
 
     owner: Mapped["User"] = relationship("User", back_populates="companies")
+
+
+
+    invitations: Mapped[list["CompanyInvitation"]] = relationship(
+        "CompanyInvitation", back_populates="company"
+    )
+    membership_requests: Mapped[list["MembershipRequest"]] = relationship(
+        "MembershipRequest", back_populates="company"
+    )
+    members: Mapped[list["CompanyMember"]] = relationship(
+        "CompanyMember", back_populates="company"
+    )
