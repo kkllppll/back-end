@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
+from app.models.enums import CompanyRole
 
 
 
@@ -10,6 +11,7 @@ class CompanyMemberResponse(BaseModel):
     company_id: uuid.UUID
     user_id: uuid.UUID
     joined_at: datetime
+    role: CompanyRole
 
 
 class CompanyMembersListResponse(BaseModel):
