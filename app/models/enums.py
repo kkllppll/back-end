@@ -7,3 +7,10 @@ class InvitationStatus(str, enum.Enum):
     accepted = "accepted"
     declined = "declined"
     cancelled = "cancelled"
+
+    
+class CompanyRole(str, enum.Enum):
+    member = "member"
+    admin = "admin"
+
+    
