@@ -1,6 +1,5 @@
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.core.database import get_db
 from app.core.unit_of_work import UnitOfWork
 from app.repositories.company import CompanyRepository
@@ -10,6 +9,9 @@ from app.repositories.membership_request import MembershipRequestRepository
 from app.services.company_member import CompanyMemberService
 from app.services.company_invitation import CompanyInvitationService
 from app.services.membership_request import MembershipRequestService
+from app.repositories.quiz import QuizRepository
+from app.services.quiz import QuizService
+
 
 
 
@@ -53,3 +55,14 @@ def get_membership_request_service(
         uow=uow,
     )
 
+
+def get_quiz_service(
+    db: AsyncSession = Depends(get_db),
+    uow: UnitOfWork = Depends(get_uow),
+) -> QuizService:
+    return QuizService(
+        company_repository=CompanyRepository(db),
+        member_repository=CompanyMemberRepository(db),
+        quiz_repository=QuizRepository(db),
+        uow=uow,
+    )

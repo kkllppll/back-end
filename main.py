@@ -11,6 +11,7 @@ from app.routers import company as company_router
 from app.routers import company_invitation as invitation_router
 from app.routers import membership_request as request_router
 from app.routers import company_member as member_router
+from app.routers.quiz import router as quiz_router
 import logging
 
 
@@ -50,3 +51,4 @@ app.include_router(company_router.router)
 app.include_router(invitation_router.router)
 app.include_router(request_router.router)
 app.include_router(member_router.router)
+app.include_router(quiz_router)

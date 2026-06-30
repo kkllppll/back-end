@@ -16,6 +16,10 @@ from app.models.company_invitation import CompanyInvitation
 from app.models.membership_request import MembershipRequest
 from app.models.company_member import CompanyMember
 
+from app.models.quiz import Quiz
+from app.models.question import Question
+from app.models.answer_option import AnswerOption
+
 config = context.config
 
 if config.config_file_name is not None:
