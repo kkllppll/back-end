@@ -10,28 +10,11 @@ from app.repositories.company_invitation import CompanyInvitationRepository
 from app.repositories.company_member import CompanyMemberRepository
 from app.services.company_invitation import CompanyInvitationService
 from app.schemas.company_invitation import InvitationCreateRequest, InvitationResponse, InvitationsListResponse
-
+from app.dependencies import get_uow, get_company_invitation_service 
 
 
 
 router = APIRouter(tags=["invitations"])
-
-
-def get_uow(db: AsyncSession = Depends(get_db)) -> UnitOfWork:
-    return UnitOfWork(db)
-
-
-def get_company_invitation_service(
-    db: AsyncSession = Depends(get_db),
-    uow: UnitOfWork = Depends(get_uow),
-) -> CompanyInvitationService:
-    return CompanyInvitationService(
-        company_repository=CompanyRepository(db),
-        invitation_repository=CompanyInvitationRepository(db),
-        member_repository=CompanyMemberRepository(db),
-        uow=uow,
-    )
-
 
 
 

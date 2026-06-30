@@ -10,26 +10,13 @@ from app.repositories.company_member import CompanyMemberRepository
 from app.services.company_member import CompanyMemberService
 from app.schemas.company_member import CompanyMembersListResponse
 from app.schemas.pagination import PaginationParams
-
+from app.dependencies import get_uow, get_company_member_service 
 
 
 
 router = APIRouter(tags=["members"])
 
 
-def get_uow(db: AsyncSession = Depends(get_db)) -> UnitOfWork:
-    return UnitOfWork(db)
-
-
-def get_company_member_service(
-    db: AsyncSession = Depends(get_db),
-    uow: UnitOfWork = Depends(get_uow),
-) -> CompanyMemberService:
-    return CompanyMemberService(
-        company_repository=CompanyRepository(db),
-        member_repository=CompanyMemberRepository(db),
-        uow=uow,
-    )
 
 
 
