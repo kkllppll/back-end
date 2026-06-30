@@ -10,27 +10,13 @@ from app.repositories.membership_request import MembershipRequestRepository
 from app.repositories.company_member import CompanyMemberRepository
 from app.services.membership_request import MembershipRequestService
 from app.schemas.membership_request import MembershipRequestResponse, MembershipRequestsListResponse
-
+from app.dependencies import get_uow, get_membership_request_service
 
 
 
 router = APIRouter(tags=["membership-requests"])
 
 
-def get_uow(db: AsyncSession = Depends(get_db)) -> UnitOfWork:
-    return UnitOfWork(db)
-
-
-def get_membership_request_service(
-    db: AsyncSession = Depends(get_db),
-    uow: UnitOfWork = Depends(get_uow),
-) -> MembershipRequestService:
-    return MembershipRequestService(
-        company_repository=CompanyRepository(db),
-        request_repository=MembershipRequestRepository(db),
-        member_repository=CompanyMemberRepository(db),
-        uow=uow,
-    )
 
 
 
