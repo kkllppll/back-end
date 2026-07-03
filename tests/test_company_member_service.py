@@ -2,7 +2,6 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock
 from fastapi import HTTPException
 from uuid import uuid4
-from app.models.company_member import CompanyMember
 from app.models.company import Company
 from app.models.user import User
 from app.services.company_member import CompanyMemberService
@@ -20,20 +19,30 @@ def make_company(owner_id=None):
     company.owner_id = owner_id or uuid4()
     return company
 
-def make_uow():
+
+def make_uow(company_overrides: dict = None, member_overrides: dict = None):
     uow = MagicMock()
+    uow.companies = MagicMock()
+    uow.members = MagicMock()
+
+    if company_overrides:
+        for method, value in company_overrides.items():
+            setattr(uow.companies, method, value)
+    if member_overrides:
+        for method, value in member_overrides.items():
+            setattr(uow.members, method, value)
+
     uow.commit = AsyncMock()
     uow.rollback = AsyncMock()
     uow.refresh = AsyncMock()
+
+    uow.__aenter__ = AsyncMock(return_value=uow)
+    uow.__aexit__ = AsyncMock(return_value=False)
     return uow
 
 
-def make_service(company_repo=None, member_repo=None) -> CompanyMemberService:
-    return CompanyMemberService(
-        company_repository=company_repo or MagicMock(),
-        member_repository=member_repo or MagicMock(),
-        uow=make_uow(),
-    )
+def make_service(company_overrides: dict = None, member_overrides: dict = None) -> CompanyMemberService:
+    return CompanyMemberService(uow=make_uow(company_overrides, member_overrides))
 
 
 #check remove member
@@ -44,13 +53,13 @@ async def test_remove_member_success():
     member_user = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=MagicMock())
-    member_repo.delete_member = AsyncMock()
-
-    service = make_service(company_repo, member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={
+            "get_member": AsyncMock(return_value=MagicMock()),
+            "delete_member": AsyncMock(),
+        },
+    )
     await service.remove_member(company.id, member_user.id, owner)
 
 
@@ -61,10 +70,7 @@ async def test_remove_member_not_owner_raises_403():
     member_user = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-
-    service = make_service(company_repo=company_repo)
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
 
     with pytest.raises(HTTPException) as exc:
         await service.remove_member(company.id, member_user.id, other)
@@ -77,10 +83,7 @@ async def test_remove_owner_self_raises_400():
     owner = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-
-    service = make_service(company_repo=company_repo)
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
 
     with pytest.raises(HTTPException) as exc:
         await service.remove_member(company.id, owner.id, owner)
@@ -94,17 +97,17 @@ async def test_remove_member_not_found_raises_404():
     member_user = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=None)
-
-    service = make_service(company_repo=company_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.remove_member(company.id, member_user.id, owner)
 
     assert exc.value.status_code == 404
+
+
 
 
 
@@ -116,13 +119,13 @@ async def test_leave_company_success():
     member_user = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=MagicMock())
-    member_repo.delete_member = AsyncMock()
-
-    service = make_service(company_repo, member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={
+            "get_member": AsyncMock(return_value=MagicMock()),
+            "delete_member": AsyncMock(),
+        },
+    )
     await service.leave_company(company.id, member_user)
 
 
@@ -131,10 +134,7 @@ async def test_leave_company_owner_raises_400():
     owner = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-
-    service = make_service(company_repo=company_repo)
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
 
     with pytest.raises(HTTPException) as exc:
         await service.leave_company(company.id, owner)
@@ -148,12 +148,10 @@ async def test_leave_company_not_member_raises_404():
     non_member = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=None)
-
-    service = make_service(company_repo=company_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.leave_company(company.id, non_member)

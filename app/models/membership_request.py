@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
 from app.models.base import UUIDMixin, TimestampMixin
-from app.models.enums import MembershipRequestStatus
+from app.models.enums import InvitationStatus
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -25,11 +25,11 @@ class MembershipRequest(UUIDMixin, TimestampMixin, Base):
         sa.ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    status: Mapped[MembershipRequestStatus] = mapped_column(
-        sa.Enum(MembershipRequestStatus, name="membershiprequeststatus"),
+    status: Mapped[InvitationStatus] = mapped_column(
+        sa.Enum(InvitationStatus, name="membershiprequeststatus"),
         nullable=False,
-        default=MembershipRequestStatus.pending,
-        server_default=MembershipRequestStatus.pending.value,
+        default=InvitationStatus.pending,
+        server_default=InvitationStatus.pending.value,
     )
 
     company: Mapped[Company] = relationship("Company", back_populates="membership_requests")

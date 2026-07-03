@@ -5,7 +5,7 @@ from uuid import uuid4
 from app.models.membership_request import MembershipRequest
 from app.models.company import Company
 from app.models.user import User
-from app.models.enums import MembershipRequestStatus
+from app.models.enums import InvitationStatus
 from app.services.membership_request import MembershipRequestService
 
 
@@ -22,7 +22,7 @@ def make_company(owner_id=None):
     return company
 
 
-def make_request(company_id=None, requester_id=None, status=MembershipRequestStatus.pending):
+def make_request(company_id=None, requester_id=None, status=InvitationStatus.pending):
     request = MagicMock(spec=MembershipRequest)
     request.id = uuid4()
     request.company_id = company_id or uuid4()
@@ -30,23 +30,34 @@ def make_request(company_id=None, requester_id=None, status=MembershipRequestSta
     request.status = status
     return request
 
-def make_uow():
+
+def make_uow(company_overrides: dict = None, request_overrides: dict = None, member_overrides: dict = None):
     uow = MagicMock()
+    uow.companies = MagicMock()
+    uow.requests = MagicMock()
+    uow.members = MagicMock()
+
+    if company_overrides:
+        for method, value in company_overrides.items():
+            setattr(uow.companies, method, value)
+    if request_overrides:
+        for method, value in request_overrides.items():
+            setattr(uow.requests, method, value)
+    if member_overrides:
+        for method, value in member_overrides.items():
+            setattr(uow.members, method, value)
+
     uow.commit = AsyncMock()
     uow.rollback = AsyncMock()
     uow.refresh = AsyncMock()
+
+    uow.__aenter__ = AsyncMock(return_value=uow)
+    uow.__aexit__ = AsyncMock(return_value=False)
     return uow
 
 
-
-def make_service(company_repo=None, request_repo=None, member_repo=None) -> MembershipRequestService:
-    return MembershipRequestService(
-        company_repository=company_repo or MagicMock(),
-        request_repository=request_repo or MagicMock(),
-        member_repository=member_repo or MagicMock(),
-        uow=make_uow()
-    )
-
+def make_service(company_overrides: dict = None, request_overrides: dict = None, member_overrides: dict = None) -> MembershipRequestService:
+    return MembershipRequestService(uow=make_uow(company_overrides, request_overrides, member_overrides))
 
 
 
@@ -59,15 +70,14 @@ async def test_send_request_success():
     company = make_company(owner_id=owner.id)
     expected = make_request(company_id=company.id, requester_id=requester.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=None)
-    request_repo = MagicMock()
-    request_repo.get_pending_membership_request = AsyncMock(return_value=None)
-    request_repo.create_membership_request = AsyncMock(return_value=expected)
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={
+            "get_pending_membership_request": AsyncMock(return_value=None),
+            "create_membership_request": AsyncMock(return_value=expected),
+        },
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
     result = await service.send_membership_request(company.id, requester)
 
     assert result.requester_id == requester.id
@@ -78,10 +88,7 @@ async def test_send_request_owner_raises_400():
     owner = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-
-    service = make_service(company_repo=company_repo)
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
 
     with pytest.raises(HTTPException) as exc:
         await service.send_membership_request(company.id, owner)
@@ -95,12 +102,10 @@ async def test_send_request_already_member_raises_409():
     requester = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=MagicMock())
-
-    service = make_service(company_repo=company_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=MagicMock())},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.send_membership_request(company.id, requester)
@@ -114,14 +119,11 @@ async def test_send_request_duplicate_raises_409():
     requester = make_user()
     company = make_company(owner_id=owner.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    member_repo = MagicMock()
-    member_repo.get_member = AsyncMock(return_value=None)
-    request_repo = MagicMock()
-    request_repo.get_pending_membership_request = AsyncMock(return_value=MagicMock())
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={"get_pending_membership_request": AsyncMock(return_value=MagicMock())},
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.send_membership_request(company.id, requester)
@@ -140,11 +142,12 @@ async def test_cancel_request_success():
     requester = make_user()
     request = make_request(requester_id=requester.id)
 
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-    request_repo.update_membership_request_status = AsyncMock(return_value=request)
-
-    service = make_service(request_repo=request_repo)
+    service = make_service(
+        request_overrides={
+            "get_membership_request_by_id": AsyncMock(return_value=request),
+            "update_membership_request_status": AsyncMock(return_value=request),
+        }
+    )
     await service.cancel_membership_request(request.id, requester)
 
 
@@ -154,10 +157,7 @@ async def test_cancel_request_not_requester_raises_403():
     other = make_user()
     request = make_request(requester_id=requester.id)
 
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-
-    service = make_service(request_repo=request_repo)
+    service = make_service(request_overrides={"get_membership_request_by_id": AsyncMock(return_value=request)})
 
     with pytest.raises(HTTPException) as exc:
         await service.cancel_membership_request(request.id, other)
@@ -177,15 +177,14 @@ async def test_accept_request_success():
     company = make_company(owner_id=owner.id)
     request = make_request(company_id=company.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-    request_repo.update_membership_request_status = AsyncMock(return_value=request)
-    member_repo = MagicMock()
-    member_repo.create_member = AsyncMock(return_value=MagicMock())
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo, member_repo=member_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={
+            "get_membership_request_by_id": AsyncMock(return_value=request),
+            "update_membership_request_status": AsyncMock(return_value=request),
+        },
+        member_overrides={"create_member": AsyncMock(return_value=MagicMock())},
+    )
     result = await service.accept_membership_request(request.id, owner)
 
     assert result is not None
@@ -198,12 +197,10 @@ async def test_accept_request_not_owner_raises_403():
     company = make_company(owner_id=owner.id)
     request = make_request(company_id=company.id)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={"get_membership_request_by_id": AsyncMock(return_value=request)},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.accept_membership_request(request.id, other)
@@ -215,14 +212,12 @@ async def test_accept_request_not_owner_raises_403():
 async def test_accept_already_accepted_request_raises_400():
     owner = make_user()
     company = make_company(owner_id=owner.id)
-    request = make_request(company_id=company.id, status=MembershipRequestStatus.accepted)
+    request = make_request(company_id=company.id, status=InvitationStatus.accepted)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={"get_membership_request_by_id": AsyncMock(return_value=request)},
+    )
 
     with pytest.raises(HTTPException) as exc:
         await service.accept_membership_request(request.id, owner)
@@ -243,15 +238,15 @@ async def test_decline_request_success():
     owner = make_user()
     company = make_company(owner_id=owner.id)
     request = make_request(company_id=company.id)
-    declined = make_request(company_id=company.id, status=MembershipRequestStatus.declined)
+    declined = make_request(company_id=company.id, status=InvitationStatus.declined)
 
-    company_repo = MagicMock()
-    company_repo.get_company_by_id = AsyncMock(return_value=company)
-    request_repo = MagicMock()
-    request_repo.get_membership_request_by_id = AsyncMock(return_value=request)
-    request_repo.update_membership_request_status = AsyncMock(return_value=declined)
-
-    service = make_service(company_repo=company_repo, request_repo=request_repo)
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        request_overrides={
+            "get_membership_request_by_id": AsyncMock(return_value=request),
+            "update_membership_request_status": AsyncMock(return_value=declined),
+        },
+    )
     result = await service.decline_membership_request(request.id, owner)
 
-    assert result.status == MembershipRequestStatus.declined
+    assert result.status == InvitationStatus.declined

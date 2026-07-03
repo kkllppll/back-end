@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
-from app.models.enums import MembershipRequestStatus
+from app.models.enums import InvitationStatus
 
 
 
@@ -11,7 +11,7 @@ class MembershipRequestResponse(BaseModel):
     id: uuid.UUID
     company_id: uuid.UUID
     requester_id: uuid.UUID
-    status: MembershipRequestStatus
+    status: InvitationStatus
     created_at: datetime
     updated_at: datetime
 
