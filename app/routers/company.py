@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.unit_of_work import UnitOfWork
-from app.repositories.company import CompanyRepository
 from app.services.company import CompanyService
 from app.schemas.company import (
     CompanyCreateRequest, CompanyDetailResponse,
@@ -22,15 +21,11 @@ def get_uow(db: AsyncSession = Depends(get_db)) -> UnitOfWork:
     return UnitOfWork(db)
 
 
-def get_company_repository(db: AsyncSession = Depends(get_db)) -> CompanyRepository:
-    return CompanyRepository(db)
-
 
 def get_company_service(
-    company_repo: CompanyRepository = Depends(get_company_repository),
     uow: UnitOfWork = Depends(get_uow),
 ) -> CompanyService:
-    return CompanyService(company_repository=company_repo, uow=uow)
+    return CompanyService(uow=uow)
 
 
 
