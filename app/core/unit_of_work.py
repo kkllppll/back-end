@@ -1,5 +1,8 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.company import CompanyRepository
+from app.repositories.company_invitation import CompanyInvitationRepository
+from app.repositories.company_member import CompanyMemberRepository
+from app.repositories.membership_request import MembershipRequestRepository
 
 
 
@@ -7,6 +10,9 @@ class UnitOfWork:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.companies = CompanyRepository(db)
+        self.invitations = CompanyInvitationRepository(db)
+        self.members = CompanyMemberRepository(db)
+        self.requests = MembershipRequestRepository(db)
 
     async def __aenter__(self) -> "UnitOfWork":
         return self

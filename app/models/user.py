@@ -15,6 +15,18 @@ class User(TimestampMixin, Base, UUIDMixin):
     companies: Mapped[list["Company"]] = relationship("Company", back_populates="owner")
 
 
+
+    received_invitations: Mapped[list["CompanyInvitation"]] = relationship(
+        "CompanyInvitation", back_populates="invitee"
+    )
+    membership_requests: Mapped[list["MembershipRequest"]] = relationship(
+        "MembershipRequest", back_populates="requester"
+    )
+    company_memberships: Mapped[list["CompanyMember"]] = relationship(
+        "CompanyMember", back_populates="user"
+    )
+
+
     def __repr__(self):
         return f"<User id={self.id} email={self.email} username={self.username}>"
     

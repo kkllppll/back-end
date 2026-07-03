@@ -8,6 +8,9 @@ from app.core.logger import setup_logging
 from app.core.config import settings  
 from app.routers.auth import router as auth_router
 from app.routers import company as company_router
+from app.routers import company_invitation as invitation_router
+from app.routers import membership_request as request_router
+from app.routers import company_member as member_router
 import logging
 
 
@@ -44,3 +47,6 @@ app.include_router(health.router)
 app.include_router(user.router)
 app.include_router(auth_router)
 app.include_router(company_router.router)
+app.include_router(invitation_router.router)
+app.include_router(request_router.router)
+app.include_router(member_router.router)
