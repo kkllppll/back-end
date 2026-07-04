@@ -2,6 +2,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
 from app.models.company_member import CompanyMember
+from app.models.enums import CompanyRole
 
 
 class CompanyMemberRepository:
@@ -48,6 +49,26 @@ class CompanyMemberRepository:
         result = await self.db.execute(
             select(CompanyMember)
             .where(CompanyMember.company_id == company_id)
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(result.scalars().all()), total
+    
+
+    async def get_admins(self, company_id: uuid.UUID, skip: int, limit: int) -> tuple[list[CompanyMember], int]:
+        total_result = await self.db.execute(
+            select(func.count()).select_from(CompanyMember).where(
+                CompanyMember.company_id == company_id,
+                CompanyMember.role == CompanyRole.admin
+            )
+        )
+        total = total_result.scalar_one()
+        result = await self.db.execute(
+            select(CompanyMember)
+            .where(
+                CompanyMember.company_id == company_id,
+                CompanyMember.role == CompanyRole.admin
+            )
             .offset(skip)
             .limit(limit)
         )

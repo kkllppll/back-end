@@ -3,8 +3,12 @@ from unittest.mock import AsyncMock, MagicMock
 from fastapi import HTTPException
 from uuid import uuid4
 from app.models.company import Company
+from app.models.company_member import CompanyMember
 from app.models.user import User
+from app.models.enums import CompanyRole
 from app.services.company_member import CompanyMemberService
+
+
 
 
 def make_user():
@@ -13,11 +17,21 @@ def make_user():
     return user
 
 
+
 def make_company(owner_id=None):
     company = MagicMock(spec=Company)
     company.id = uuid4()
     company.owner_id = owner_id or uuid4()
     return company
+
+
+def make_member(user_id=None, role=CompanyRole.member):
+    member = MagicMock(spec=CompanyMember)
+    member.user_id = user_id or uuid4()
+    member.role = role
+    return member
+
+
 
 
 def make_uow(company_overrides: dict = None, member_overrides: dict = None):
@@ -41,8 +55,14 @@ def make_uow(company_overrides: dict = None, member_overrides: dict = None):
     return uow
 
 
+
 def make_service(company_overrides: dict = None, member_overrides: dict = None) -> CompanyMemberService:
     return CompanyMemberService(uow=make_uow(company_overrides, member_overrides))
+
+
+
+
+
 
 
 #check remove member
@@ -111,6 +131,7 @@ async def test_remove_member_not_found_raises_404():
 
 
 
+
 #leave company check
 
 @pytest.mark.asyncio
@@ -155,5 +176,180 @@ async def test_leave_company_not_member_raises_404():
 
     with pytest.raises(HTTPException) as exc:
         await service.leave_company(company.id, non_member)
+
+    assert exc.value.status_code == 404
+
+
+
+
+
+
+#check appoint admin
+
+@pytest.mark.asyncio
+async def test_appoint_admin_success():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+    member = make_member(role=CompanyRole.member)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=member)},
+    )
+    result = await service.appoint_admin(company.id, member.user_id, owner)
+
+    assert result.role == CompanyRole.admin
+
+
+@pytest.mark.asyncio
+async def test_appoint_admin_company_not_found():
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=None)})
+
+    with pytest.raises(HTTPException) as exc:
+        await service.appoint_admin(uuid4(), uuid4(), make_user())
+
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_appoint_admin_not_owner():
+    owner = make_user()
+    not_owner = make_user()
+    company = make_company(owner_id=owner.id)
+
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
+
+    with pytest.raises(HTTPException) as exc:
+        await service.appoint_admin(company.id, uuid4(), not_owner)
+
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_appoint_admin_member_not_found():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await service.appoint_admin(company.id, uuid4(), owner)
+
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_appoint_admin_already_admin():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+    member = make_member(role=CompanyRole.admin)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=member)},
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await service.appoint_admin(company.id, member.user_id, owner)
+
+    assert exc.value.status_code == 409
+
+
+
+
+
+#check remove admin
+
+@pytest.mark.asyncio
+async def test_remove_admin_success():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+    member = make_member(role=CompanyRole.admin)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=member)},
+    )
+    result = await service.remove_admin(company.id, member.user_id, owner)
+
+    assert result.role == CompanyRole.member
+
+
+@pytest.mark.asyncio
+async def test_remove_admin_not_owner():
+    owner = make_user()
+    not_owner = make_user()
+    company = make_company(owner_id=owner.id)
+
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=company)})
+
+    with pytest.raises(HTTPException) as exc:
+        await service.remove_admin(company.id, uuid4(), not_owner)
+
+    assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_remove_admin_member_not_found():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=None)},
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await service.remove_admin(company.id, uuid4(), owner)
+
+    assert exc.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_remove_admin_not_an_admin():
+    owner = make_user()
+    company = make_company(owner_id=owner.id)
+    member = make_member(role=CompanyRole.member)
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_member": AsyncMock(return_value=member)},
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await service.remove_admin(company.id, member.user_id, owner)
+
+    assert exc.value.status_code == 409
+
+
+
+
+#check get admins
+
+@pytest.mark.asyncio
+async def test_get_admins_success():
+    company = make_company()
+    admins = [make_member(), make_member()]
+
+    service = make_service(
+        company_overrides={"get_company_by_id": AsyncMock(return_value=company)},
+        member_overrides={"get_admins": AsyncMock(return_value=(admins, 2))},
+    )
+    result, total = await service.get_admins(company.id, skip=0, limit=10)
+
+    assert total == 2
+    assert len(result) == 2
+
+
+
+@pytest.mark.asyncio
+async def test_get_admins_company_not_found():
+    service = make_service(company_overrides={"get_company_by_id": AsyncMock(return_value=None)})
+
+    with pytest.raises(HTTPException) as exc:
+        await service.get_admins(uuid4(), skip=0, limit=10)
 
     assert exc.value.status_code == 404

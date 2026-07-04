@@ -5,6 +5,7 @@ from datetime import datetime
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base
+from app.models.enums import CompanyRole
 
 
 
@@ -28,6 +29,14 @@ class CompanyMember(Base):
         sa.DateTime(timezone=True),
         server_default=sa.func.now(),
         nullable=False,
+    )
+
+
+    role: Mapped[CompanyRole] = mapped_column(
+        sa.Enum(CompanyRole, name="company_role"),
+        nullable=False, 
+        default=CompanyRole.member,
+        server_default=CompanyRole.member.value,
     )
 
     company: Mapped[Company] = relationship("Company", back_populates="members")
